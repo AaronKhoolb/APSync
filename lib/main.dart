@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,14 +23,17 @@ void main() async {
   await storage.init();
 
   final notification = NotificationService();
-  await notification.init();
+  if (!kIsWeb) {
+    await notification.init();
+  }
 
   final deepLink = DeepLinkService();
-  // Cold-start deep links.
-  final pendingDeepLink = await deepLink.init();
+  final pendingDeepLink = kIsWeb ? null : await deepLink.init();
 
   final settings = storage.loadSettings();
-  if (settings.isOnboardingComplete && settings.backgroundSyncEnabled) {
+  if (!kIsWeb &&
+      settings.isOnboardingComplete &&
+      settings.backgroundSyncEnabled) {
     await registerBackgroundSync();
   }
 
@@ -80,21 +84,23 @@ class _APSyncAppState extends ConsumerState<APSyncApp> {
       _router.go('/home');
     };
 
-    // Handle deep links while app is running.
-    _deepLinkSub = widget.deepLink.stream.listen((host) {
-      final path = _resolveDeepLinkPath(host);
-      if (path != null) _router.go(path);
-      if (host == 'sync') {
-        // Sync immediately if from tile or shortcut.
-        ref.read(syncProvider.notifier).run();
-      }
-    });
-
-    // Delay sync if from cold-start to let UI mount.
-    if (widget.initialDeepLink == 'sync') {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(syncProvider.notifier).run();
+    if (!kIsWeb) {
+      // Handle deep links while app is running.
+      _deepLinkSub = widget.deepLink.stream.listen((host) {
+        final path = _resolveDeepLinkPath(host);
+        if (path != null) _router.go(path);
+        if (host == 'sync') {
+          // Sync immediately if from tile or shortcut.
+          ref.read(syncProvider.notifier).run();
+        }
       });
+
+      // Delay sync if from cold-start to let UI mount.
+      if (widget.initialDeepLink == 'sync') {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ref.read(syncProvider.notifier).run();
+        });
+      }
     }
   }
 
@@ -112,13 +118,40 @@ class _APSyncAppState extends ConsumerState<APSyncApp> {
   @override
   void dispose() {
     _deepLinkSub?.cancel();
-    widget.deepLink.dispose();
+    if (!kIsWeb) {
+      widget.deepLink.dispose();
+    }
     NotificationService.onNotificationTap = null;
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    Widget buildApp(ThemeData light, ThemeData dark) {
+      return MaterialApp.router(
+        title: 'APSync',
+        theme: light,
+        darkTheme: dark,
+        themeMode: ThemeMode.system,
+        routerConfig: _router,
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          final densityFactor = mq.devicePixelRatio >= 3.0 ? 0.9 : 1.0;
+          final rawScale = mq.textScaler.scale(1.0) * densityFactor;
+          final clampedScaler = TextScaler.linear(rawScale.clamp(0.75, 1.15));
+          return MediaQuery(
+            data: mq.copyWith(textScaler: clampedScaler),
+            child: child!,
+          );
+        },
+      );
+    }
+
+    if (kIsWeb) {
+      return buildApp(AppTheme.light(), AppTheme.dark());
+    }
+
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
         final light = lightDynamic != null
@@ -127,26 +160,7 @@ class _APSyncAppState extends ConsumerState<APSyncApp> {
         final dark = darkDynamic != null
             ? AppTheme.fromScheme(darkDynamic.harmonized())
             : AppTheme.dark();
-
-        return MaterialApp.router(
-          title: 'APSync',
-          theme: light,
-          darkTheme: dark,
-          themeMode: ThemeMode.system,
-          routerConfig: _router,
-          debugShowCheckedModeBanner: false,
-          builder: (context, child) {
-            final mq = MediaQuery.of(context);
-            // Scale down for high-DPI.
-            final densityFactor = mq.devicePixelRatio >= 3.0 ? 0.9 : 1.0;
-            final rawScale = mq.textScaler.scale(1.0) * densityFactor;
-            final clampedScaler = TextScaler.linear(rawScale.clamp(0.75, 1.15));
-            return MediaQuery(
-              data: mq.copyWith(textScaler: clampedScaler),
-              child: child!,
-            );
-          },
-        );
+        return buildApp(light, dark);
       },
     );
   }

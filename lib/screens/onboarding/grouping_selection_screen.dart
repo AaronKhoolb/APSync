@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -139,7 +140,7 @@ class _BottomBar extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: FilledButton(
-          onPressed: canContinue ? () => context.go('/onboarding/calendar') : null,
+          onPressed: canContinue ? () => _onContinue(context, ref) : null,
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
           ),
@@ -147,5 +148,14 @@ class _BottomBar extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _onContinue(BuildContext context, WidgetRef ref) async {
+    if (kIsWeb) {
+      await ref.read(storageServiceProvider).setOnboardingDone();
+      if (context.mounted) context.go('/home');
+      return;
+    }
+    context.go('/onboarding/calendar');
   }
 }

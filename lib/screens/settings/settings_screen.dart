@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,6 +41,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _refreshPerms() async {
+    if (kIsWeb) return;
     final p = await ref.read(permissionServiceProvider).check();
     if (mounted) setState(() => _perms = p);
   }
@@ -54,26 +56,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: FilledButton.icon(
-              onPressed: sync.status == SyncStatus.syncing
-                  ? null
-                  : () => ref.read(syncProvider.notifier).run(),
-              icon: sync.status == SyncStatus.syncing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.sync),
-              label: Text(
-                  sync.status == SyncStatus.syncing ? 'Syncing…' : 'Sync now'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
+          if (!kIsWeb)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: FilledButton.icon(
+                onPressed: sync.status == SyncStatus.syncing
+                    ? null
+                    : () => ref.read(syncProvider.notifier).run(),
+                icon: sync.status == SyncStatus.syncing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.sync),
+                label: Text(
+                    sync.status == SyncStatus.syncing ? 'Syncing…' : 'Sync now'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
               ),
             ),
-          ),
 
           _SectionHeader('Timetable'),
           ListTile(
@@ -95,101 +98,103 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             onTap: () => context.push('/onboarding/grouping'),
           ),
 
-          _SectionHeader('Calendar'),
-          ListTile(
-            leading: const Icon(Icons.calendar_today_outlined),
-            title: const Text('Target calendar'),
-            subtitle: Text(
-              settings.calendarName.isEmpty ? 'Not selected' : settings.calendarName,
+          if (!kIsWeb) ...[
+            _SectionHeader('Calendar'),
+            ListTile(
+              leading: const Icon(Icons.calendar_today_outlined),
+              title: const Text('Target calendar'),
+              subtitle: Text(
+                settings.calendarName.isEmpty
+                    ? 'Not selected'
+                    : settings.calendarName,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/onboarding/calendar'),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/onboarding/calendar'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.history),
-            title: const Text('Last synced'),
-            subtitle: Text(
-              settings.lastSyncedAt != null
-                  ? formatLastSync(settings.lastSyncedAt!)
-                  : 'Never',
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Last synced'),
+              subtitle: Text(
+                settings.lastSyncedAt != null
+                    ? formatLastSync(settings.lastSyncedAt!)
+                    : 'Never',
+              ),
             ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.alarm_outlined),
-            title: const Text('Event reminder'),
-            subtitle: Text(_reminderLabel(settings.reminderMinutes)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _pickReminder(context, ref, settings.reminderMinutes),
-          ),
-
-          _SectionHeader('Calendar Cleanup'),
-          ListTile(
-            leading: Icon(Icons.cleaning_services_outlined,
-                color: Theme.of(context).colorScheme.primary),
-            title: const Text('Clean up past events'),
-            subtitle: const Text('Remove synced events that have already ended'),
-            onTap: () => _confirmCleanPastEvents(context, ref, settings.calendarId),
-          ),
-          ListTile(
-            leading: Icon(Icons.delete_sweep_outlined,
-                color: Theme.of(context).colorScheme.error),
-            title: const Text('Delete all synced events'),
-            subtitle: const Text('Remove all events created by APSync'),
-            onTap: () => _confirmDeleteAll(context, ref, settings.calendarId),
-          ),
-
-          _SectionHeader('Sync & Notifications'),
-          SwitchListTile(
-            secondary: const Icon(Icons.sync_outlined),
-            title: const Text('Background sync'),
-            subtitle: const Text('Check for changes every 12 hours'),
-            value: settings.backgroundSyncEnabled,
-            onChanged: (v) => ref
-                .read(settingsProvider.notifier)
-                .update(settings.copyWith(backgroundSyncEnabled: v)),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.notifications_outlined),
-            title: const Text('Change notifications'),
-            subtitle: const Text('Notify when timetable changes'),
-            value: settings.notificationsEnabled,
-            onChanged: (v) => ref
-                .read(settingsProvider.notifier)
-                .update(settings.copyWith(notificationsEnabled: v)),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.auto_delete_outlined),
-            title: const Text('Auto-delete past events'),
-            subtitle: const Text('Remove past events after each sync'),
-            value: settings.autoDeletePastEvents,
-            onChanged: (v) => ref
-                .read(settingsProvider.notifier)
-                .update(settings.copyWith(autoDeletePastEvents: v)),
-          ),
-
-          _SectionHeader('Permissions'),
-          _PermRow(
-            icon: Icons.calendar_today_outlined,
-            label: 'Calendar',
-            granted: perms?.calendarGranted ?? false,
-            blocked: perms?.calendarBlocked ?? false,
-            onTap: () =>
-                ref.read(permissionServiceProvider).openSettings(),
-          ),
-          _PermRow(
-            icon: Icons.notifications_outlined,
-            label: 'Notifications',
-            granted: perms?.notificationGranted ?? false,
-            blocked: perms?.notificationBlocked ?? false,
-            onTap: () =>
-                ref.read(permissionServiceProvider).openSettings(),
-          ),
+            ListTile(
+              leading: const Icon(Icons.alarm_outlined),
+              title: const Text('Event reminder'),
+              subtitle: Text(_reminderLabel(settings.reminderMinutes)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickReminder(context, ref, settings.reminderMinutes),
+            ),
+            _SectionHeader('Calendar Cleanup'),
+            ListTile(
+              leading: Icon(Icons.cleaning_services_outlined,
+                  color: Theme.of(context).colorScheme.primary),
+              title: const Text('Clean up past events'),
+              subtitle: const Text('Remove synced events that have already ended'),
+              onTap: () =>
+                  _confirmCleanPastEvents(context, ref, settings.calendarId),
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_sweep_outlined,
+                  color: Theme.of(context).colorScheme.error),
+              title: const Text('Delete all synced events'),
+              subtitle: const Text('Remove all events created by APSync'),
+              onTap: () => _confirmDeleteAll(context, ref, settings.calendarId),
+            ),
+            _SectionHeader('Sync & Notifications'),
+            SwitchListTile(
+              secondary: const Icon(Icons.sync_outlined),
+              title: const Text('Background sync'),
+              subtitle: const Text('Check for changes every 12 hours'),
+              value: settings.backgroundSyncEnabled,
+              onChanged: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .update(settings.copyWith(backgroundSyncEnabled: v)),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.notifications_outlined),
+              title: const Text('Change notifications'),
+              subtitle: const Text('Notify when timetable changes'),
+              value: settings.notificationsEnabled,
+              onChanged: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .update(settings.copyWith(notificationsEnabled: v)),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.auto_delete_outlined),
+              title: const Text('Auto-delete past events'),
+              subtitle: const Text('Remove past events after each sync'),
+              value: settings.autoDeletePastEvents,
+              onChanged: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .update(settings.copyWith(autoDeletePastEvents: v)),
+            ),
+            _SectionHeader('Permissions'),
+            _PermRow(
+              icon: Icons.calendar_today_outlined,
+              label: 'Calendar',
+              granted: perms?.calendarGranted ?? false,
+              blocked: perms?.calendarBlocked ?? false,
+              onTap: () =>
+                  ref.read(permissionServiceProvider).openSettings(),
+            ),
+            _PermRow(
+              icon: Icons.notifications_outlined,
+              label: 'Notifications',
+              granted: perms?.notificationGranted ?? false,
+              blocked: perms?.notificationBlocked ?? false,
+              onTap: () =>
+                  ref.read(permissionServiceProvider).openSettings(),
+            ),
+          ],
 
           _SectionHeader('About'),
-          const ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('APSync'),
-            subtitle: Text('v1.0.0 · Android'),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('APSync'),
+            subtitle: Text('v1.0.0 · ${kIsWeb ? 'Web' : 'Android'}'),
           ),
           ListTile(
             leading: const Icon(Icons.code),

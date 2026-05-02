@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 
@@ -12,6 +13,7 @@ const _taskName = 'apsync_daily';
 const _taskTag = 'apsync';
 
 Future<void> registerBackgroundSync() async {
+  if (kIsWeb) return;
   await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
   await Workmanager().registerPeriodicTask(
     _taskTag,
@@ -23,6 +25,7 @@ Future<void> registerBackgroundSync() async {
 }
 
 Future<void> cancelBackgroundSync() async {
+  if (kIsWeb) return;
   await Workmanager().cancelByTag(_taskTag);
 }
 

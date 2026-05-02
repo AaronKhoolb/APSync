@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,11 +49,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(timetableFetchProvider);
-          await ref.read(syncProvider.notifier).run();
+          if (!kIsWeb) {
+            await ref.read(syncProvider.notifier).run();
+          }
         },
         child: Column(
           children: [
-            const SyncStatusBar(),
+            if (!kIsWeb) const SyncStatusBar(),
             Expanded(
               child: timetableAsync.when(
                 loading: () =>

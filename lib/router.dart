@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import 'models/timetable_entry.dart';
@@ -13,8 +14,9 @@ import 'screens/settings/settings_screen.dart';
 import 'services/storage_service.dart';
 
 GoRouter buildRouter(StorageService storage, {String? initialDeepLinkPath}) {
+  final firstRunPath = kIsWeb ? '/onboarding/intake' : '/onboarding/welcome';
   final start = initialDeepLinkPath ??
-      (storage.isOnboardingDone ? '/home' : '/onboarding/welcome');
+      (storage.isOnboardingDone ? '/home' : firstRunPath);
   return GoRouter(
     initialLocation: start,
     routes: [

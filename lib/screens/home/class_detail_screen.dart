@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -484,6 +485,7 @@ class _ClassDetailScreenState extends ConsumerState<ClassDetailScreen> {
                     const SizedBox(height: 16),
                   ],
 
+                  if (!kIsWeb) ...[
                   _SectionLabel('Notes', accent: accent),
                   const SizedBox(height: 8),
                   Container(
@@ -550,6 +552,7 @@ class _ClassDetailScreenState extends ConsumerState<ClassDetailScreen> {
                         ],
                       ),
                     ),
+                  ],
                   const SizedBox(height: 40),
                 ],
               ),
