@@ -32,5 +32,5 @@
 ## Contributors
 
 <a href="https://github.com/AaronKhoolb/APSync/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=AaronKhoolb/APSync" alt="Contributors" />
+  <img src="https://contrib.rocks/image?repo=AaronKhoolb/APSync&v=1" alt="Contributors" />
 </a>
