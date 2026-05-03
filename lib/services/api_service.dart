@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/timetable_entry.dart';
 import '../models/user_settings.dart';
@@ -29,7 +30,7 @@ class ApiService {
   static final _baseOptions = BaseOptions(
     connectTimeout: const Duration(seconds: 15),
     receiveTimeout: const Duration(seconds: 30),
-    headers: {'Accept-Encoding': 'gzip'},
+    headers: kIsWeb ? const {} : const {'Accept-Encoding': 'gzip'},
   );
 
   Future<List<TimetableEntry>> fetchTimetable() async {
