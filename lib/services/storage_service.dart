@@ -15,7 +15,8 @@ class StorageService {
   static const _keyCachedTimetable = 'cachedTimetable';
   static const _keyOnboardingDone = 'onboardingDone';
   static const _keyAutoDeletePast = 'autoDeletePastEvents';
-  static const _keyReminderMinutes = 'reminderMinutes';
+  static const _keyReminderMinutes = 'reminderMinutes'; // legacy: single int
+  static const _keyReminderMinutesList = 'reminderMinutesList';
   static const _keyApiUrl = 'apiUrl';
   static const _keyColorOverrides = 'moduleColorOverrides';
   static const _keyEventOverrides = 'eventOverrides';
@@ -41,11 +42,31 @@ class StorageService {
       notificationsEnabled: _prefs.getBool(_keyNotifications) ?? true,
       backgroundSyncEnabled: _prefs.getBool(_keyBackgroundSync) ?? true,
       autoDeletePastEvents: _prefs.getBool(_keyAutoDeletePast) ?? false,
-      reminderMinutes: _prefs.getInt(_keyReminderMinutes),
+      reminderMinutes: _loadReminderMinutes(),
       apiUrl: _prefs.getString(_keyApiUrl) ?? UserSettings.defaultApiUrl,
       moduleColorOverrides: _loadColorOverrides(),
       eventOverrides: _loadEventOverrides(),
     );
+  }
+
+  List<int> _loadReminderMinutes() {
+    final list = _prefs.getStringList(_keyReminderMinutesList);
+    if (list != null) {
+      return list
+          .map(int.tryParse)
+          .whereType<int>()
+          .where((m) => m > 0)
+          .toList()
+        ..sort();
+    }
+    // Migrate from legacy single-int storage.
+    try {
+      final legacy = _prefs.getInt(_keyReminderMinutes);
+      if (legacy != null && legacy > 0) return [legacy];
+    } catch (_) {
+      // Wrong type stored under the legacy key — ignore.
+    }
+    return const [];
   }
 
   Map<String, int> _loadColorOverrides() {
@@ -84,9 +105,11 @@ class StorageService {
       _prefs.setBool(_keyNotifications, settings.notificationsEnabled),
       _prefs.setBool(_keyBackgroundSync, settings.backgroundSyncEnabled),
       _prefs.setBool(_keyAutoDeletePast, settings.autoDeletePastEvents),
-      settings.reminderMinutes != null
-          ? _prefs.setInt(_keyReminderMinutes, settings.reminderMinutes!)
-          : _prefs.remove(_keyReminderMinutes),
+      _prefs.setStringList(
+        _keyReminderMinutesList,
+        settings.reminderMinutes.map((m) => m.toString()).toList(),
+      ),
+      _prefs.remove(_keyReminderMinutes),
       _prefs.setString(_keyApiUrl, settings.apiUrl),
       _prefs.setString(
           _keyColorOverrides, jsonEncode(settings.moduleColorOverrides)),

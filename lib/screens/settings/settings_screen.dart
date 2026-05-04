@@ -122,10 +122,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             ),
             ListTile(
               leading: const Icon(Icons.alarm_outlined),
-              title: const Text('Event reminder'),
-              subtitle: Text(_reminderLabel(settings.reminderMinutes)),
+              title: const Text('Event reminders'),
+              subtitle: Text(formatReminderSummary(settings.reminderMinutes)),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => _pickReminder(context, ref, settings.reminderMinutes),
+              onTap: () => _pickReminders(context, ref, settings.reminderMinutes),
             ),
             _SectionHeader('Calendar Cleanup'),
             ListTile(
@@ -209,41 +209,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  static const _reminderOptions = <int?>[null, 5, 10, 15, 30, 60, 120];
+  static const _reminderOptions = <int>[
+    5, 10, 15, 30, 60, 120, 1440, 2880, 10080,
+  ];
 
-  String _reminderLabel(int? minutes) {
-    if (minutes == null) return 'Off';
-    if (minutes < 60) return '$minutes minutes before';
-    return '${minutes ~/ 60} hour${minutes >= 120 ? 's' : ''} before';
-  }
-
-  void _pickReminder(BuildContext context, WidgetRef ref, int? current) {
-    final settings = ref.read(settingsProvider);
+  void _pickReminders(BuildContext context, WidgetRef ref, List<int> current) {
+    final selected = current.toSet();
     showDialog<void>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Remind me before class'),
-        children: _reminderOptions.map((opt) {
-          final isSelected = opt == current;
-          return ListTile(
-            dense: true,
-            title: Text(
-              _reminderLabel(opt),
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-              ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          title: const Text('Remind me before class'),
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: _reminderOptions.map((m) {
+                return CheckboxListTile(
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: selected.contains(m),
+                  title: Text(formatReminder(m)),
+                  onChanged: (v) {
+                    setSt(() {
+                      if (v == true) {
+                        selected.add(m);
+                      } else {
+                        selected.remove(m);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
             ),
-            trailing: isSelected
-                ? Icon(Icons.check, color: Theme.of(ctx).colorScheme.primary)
-                : null,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              ref.read(settingsProvider.notifier).update(
-                    settings.copyWith(reminderMinutes: opt),
-                  );
-            },
-          );
-        }).toList(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                final s = ref.read(settingsProvider);
+                final list = selected.toList()..sort();
+                ref.read(settingsProvider.notifier).update(
+                      s.copyWith(reminderMinutes: list),
+                    );
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
   }

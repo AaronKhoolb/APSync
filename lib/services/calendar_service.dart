@@ -45,7 +45,7 @@ class CalendarService {
   Future<({int added, int updated, int removed})> sync(
     String calendarId,
     List<TimetableEntry> entries, {
-    int? reminderMinutes,
+    List<int> reminderMinutes = const [],
   }) async {
     final existing = await _fetchSyncedEvents(calendarId);
 
@@ -212,7 +212,8 @@ class CalendarService {
         .toList();
   }
 
-  Event _buildEvent(String calendarId, TimetableEntry entry, {int? reminderMinutes}) {
+  Event _buildEvent(String calendarId, TimetableEntry entry,
+      {List<int> reminderMinutes = const []}) {
     final location = getLocation(_classTimezone);
     final tz = TZDateTime.from(entry.startTime, location);
     final tzEnd = TZDateTime.from(entry.endTime, location);
@@ -235,8 +236,9 @@ class CalendarService {
           : '${entry.room}, ${entry.location}',
     );
 
-    if (reminderMinutes != null) {
-      event.reminders = [Reminder(minutes: reminderMinutes)];
+    if (reminderMinutes.isNotEmpty) {
+      event.reminders =
+          reminderMinutes.map((m) => Reminder(minutes: m)).toList();
     }
 
     return event;
@@ -248,7 +250,8 @@ class CalendarService {
     return _stableKeyPattern.firstMatch(desc)?.group(1);
   }
 
-  bool _isDifferent(Event existing, TimetableEntry entry, {int? reminderMinutes}) {
+  bool _isDifferent(Event existing, TimetableEntry entry,
+      {List<int> reminderMinutes = const []}) {
     final start = existing.start;
     final end = existing.end;
     if (start == null || end == null) return true;
@@ -259,9 +262,13 @@ class CalendarService {
       return true;
     }
 
-    final existingReminder = existing.reminders?.isNotEmpty == true
-        ? existing.reminders!.first.minutes
-        : null;
-    return existingReminder != reminderMinutes;
+    final existingReminders = existing.reminders
+            ?.map((r) => r.minutes)
+            .whereType<int>()
+            .toSet() ??
+        <int>{};
+    final desired = reminderMinutes.toSet();
+    if (existingReminders.length != desired.length) return true;
+    return !desired.every(existingReminders.contains);
   }
 }

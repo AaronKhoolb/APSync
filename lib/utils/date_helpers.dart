@@ -36,3 +36,34 @@ String durationLabel(DateTime start, DateTime end) {
   final m = mins % 60;
   return m == 0 ? '${h}h' : '${h}h ${m}m';
 }
+
+/// Long-form reminder label, e.g. "15 minutes before", "1 day before".
+String formatReminder(int minutes) {
+  if (minutes < 60) return '$minutes minutes before';
+  if (minutes < 1440) {
+    final h = minutes ~/ 60;
+    return '$h hour${h == 1 ? '' : 's'} before';
+  }
+  if (minutes < 10080) {
+    final d = minutes ~/ 1440;
+    return '$d day${d == 1 ? '' : 's'} before';
+  }
+  final w = minutes ~/ 10080;
+  return '$w week${w == 1 ? '' : 's'} before';
+}
+
+/// Compact reminder label, e.g. "15m", "1h", "1d", "1w".
+String formatReminderCompact(int minutes) {
+  if (minutes < 60) return '${minutes}m';
+  if (minutes < 1440) return '${minutes ~/ 60}h';
+  if (minutes < 10080) return '${minutes ~/ 1440}d';
+  return '${minutes ~/ 10080}w';
+}
+
+/// Settings-tile summary for a list of reminders.
+String formatReminderSummary(List<int> reminders) {
+  if (reminders.isEmpty) return 'Off';
+  if (reminders.length == 1) return formatReminder(reminders.first);
+  final sorted = [...reminders]..sort();
+  return '${sorted.map(formatReminderCompact).join(' · ')} before';
+}

@@ -14,7 +14,7 @@ class UserSettings {
     this.notificationsEnabled = true,
     this.backgroundSyncEnabled = true,
     this.autoDeletePastEvents = false,
-    this.reminderMinutes,
+    this.reminderMinutes = const [],
     this.apiUrl = defaultApiUrl,
     this.moduleColorOverrides = const {},
     this.eventOverrides = const {},
@@ -31,8 +31,10 @@ class UserSettings {
   final bool notificationsEnabled;
   final bool backgroundSyncEnabled;
   final bool autoDeletePastEvents;
-  /// Minutes before each class to fire a calendar reminder. Null means off.
-  final int? reminderMinutes;
+
+  /// Minutes-before values for calendar reminders. Empty means off; a class
+  /// gets one reminder per entry in this list.
+  final List<int> reminderMinutes;
   final String apiUrl;
 
   /// User-picked color swatch index per module base name.
@@ -63,7 +65,7 @@ class UserSettings {
     bool? notificationsEnabled,
     bool? backgroundSyncEnabled,
     bool? autoDeletePastEvents,
-    Object? reminderMinutes = _sentinel,
+    List<int>? reminderMinutes,
     String? apiUrl,
     Map<String, int>? moduleColorOverrides,
     Map<String, EventOverride>? eventOverrides,
@@ -77,14 +79,10 @@ class UserSettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       backgroundSyncEnabled: backgroundSyncEnabled ?? this.backgroundSyncEnabled,
       autoDeletePastEvents: autoDeletePastEvents ?? this.autoDeletePastEvents,
-      reminderMinutes: reminderMinutes == _sentinel
-          ? this.reminderMinutes
-          : reminderMinutes as int?,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       apiUrl: apiUrl ?? this.apiUrl,
       moduleColorOverrides: moduleColorOverrides ?? this.moduleColorOverrides,
       eventOverrides: eventOverrides ?? this.eventOverrides,
     );
   }
 }
-
-const _sentinel = Object();

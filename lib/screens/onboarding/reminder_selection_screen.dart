@@ -15,18 +15,36 @@ class ReminderSelectionScreen extends ConsumerStatefulWidget {
 
 class _ReminderSelectionScreenState
     extends ConsumerState<ReminderSelectionScreen> {
-  int? _selected = 15;
+  final Set<int> _selected = {15};
   bool _finishing = false;
 
-  static const _options = <({int? minutes, String label, String? note})>[
-    (minutes: null, label: 'Off', note: null),
+  static const _options = <({int minutes, String label, String? note})>[
     (minutes: 5, label: '5 minutes before', note: null),
     (minutes: 10, label: '10 minutes before', note: null),
     (minutes: 15, label: '15 minutes before', note: 'Recommended'),
     (minutes: 30, label: '30 minutes before', note: null),
     (minutes: 60, label: '1 hour before', note: null),
     (minutes: 120, label: '2 hours before', note: null),
+    (minutes: 1440, label: '1 day before', note: null),
+    (minutes: 2880, label: '2 days before', note: null),
+    (minutes: 10080, label: '1 week before', note: null),
   ];
+
+  bool get _isOff => _selected.isEmpty;
+
+  void _toggle(int m) {
+    setState(() {
+      if (_selected.contains(m)) {
+        _selected.remove(m);
+      } else {
+        _selected.add(m);
+      }
+    });
+  }
+
+  void _setOff() {
+    setState(_selected.clear);
+  }
 
   Future<void> _finish() async {
     if (_finishing) return;
@@ -34,7 +52,8 @@ class _ReminderSelectionScreenState
 
     final notifier = ref.read(settingsProvider.notifier);
     final settings = ref.read(settingsProvider);
-    await notifier.update(settings.copyWith(reminderMinutes: _selected));
+    final list = _selected.toList()..sort();
+    await notifier.update(settings.copyWith(reminderMinutes: list));
 
     final storage = ref.read(storageServiceProvider);
     await storage.setOnboardingDone();
@@ -65,21 +84,29 @@ class _ReminderSelectionScreenState
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Your phone will send an alert before each class. You can change this anytime in Settings.',
+                      'Pick one or more — your phone will send an alert at each selected time before class. You can change this anytime in Settings.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                     ),
                     const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _OptionTile(
+                        label: 'Off',
+                        selected: _isOff,
+                        onTap: _setOff,
+                      ),
+                    ),
                     ..._options.map((opt) {
-                      final isSelected = _selected == opt.minutes;
+                      final isSelected = _selected.contains(opt.minutes);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: _OptionTile(
                           label: opt.label,
                           note: opt.note,
                           selected: isSelected,
-                          onTap: () => setState(() => _selected = opt.minutes),
+                          onTap: () => _toggle(opt.minutes),
                         ),
                       );
                     }),
@@ -144,7 +171,7 @@ class _OptionTile extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              selected ? Icons.check_circle : Icons.radio_button_unchecked,
+              selected ? Icons.check_box : Icons.check_box_outline_blank,
               color: selected ? scheme.primary : scheme.onSurfaceVariant,
               size: 20,
             ),

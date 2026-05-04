@@ -9,8 +9,12 @@ class WidgetService {
   static const _providerName = 'TodayWidgetProvider';
   static const _androidPackage = 'com.khoolb.apsync';
 
-  static const _keyBody = 'today_body';
-  static const _keyDate = 'today_date';
+  static const _keyHeaderDate = 'today_header_date';
+  static const _keyHeaderDay = 'today_header_day';
+  static const _keyEntries = 'today_entries';
+
+  static final _headerDateFmt = DateFormat('d MMM');
+  static final _headerDayFmt = DateFormat('EEEE');
 
   Future<void> pushTodaySummary(List<TimetableEntry> allEntries) async {
     try {
@@ -25,16 +29,16 @@ class WidgetService {
           .toList()
         ..sort((a, b) => a.startTime.compareTo(b.startTime));
 
-      final dateStr = DateFormat('EEE, d MMM').format(now);
-      final body = todays.isEmpty
-          ? 'No classes today 🎉'
-          : todays
-              .map((e) =>
-                  '${formatTime(e.startTime)}  ${e.modId} · ${e.room}')
-              .join('\n');
+      final headerDate = _headerDateFmt.format(now);
+      final headerDay = _headerDayFmt.format(now);
+      final entries = todays
+          .map((e) =>
+              '${formatTime(e.startTime)}|${formatTime(e.endTime)}|${e.modId}|${e.room}')
+          .join('\n');
 
-      await HomeWidget.saveWidgetData<String>(_keyBody, body);
-      await HomeWidget.saveWidgetData<String>(_keyDate, dateStr);
+      await HomeWidget.saveWidgetData<String>(_keyHeaderDate, headerDate);
+      await HomeWidget.saveWidgetData<String>(_keyHeaderDay, headerDay);
+      await HomeWidget.saveWidgetData<String>(_keyEntries, entries);
       await HomeWidget.updateWidget(
         name: _providerName,
         androidName: _providerName,
