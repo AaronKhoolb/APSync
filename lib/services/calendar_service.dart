@@ -1,12 +1,13 @@
 import 'package:device_calendar/device_calendar.dart';
+import 'package:flutter/foundation.dart';
 import '../models/timetable_entry.dart';
 
 /// Unique marker to identify APSync events.
-const _eventMarker = '── APSync ──';
+const _eventMarker = '[APSync]';
 const _eventMarkerKey = 'apsync-id:';
 const _classTimezone = 'Asia/Kuala_Lumpur';
 
-final _stableKeyPattern = RegExp(r'apsync-id:\s*(\S+)');
+final _stableKeyPattern = RegExp(r'apsync-id:(.+?)$', multiLine: true);
 
 class CalendarService {
   CalendarService() : _plugin = DeviceCalendarPlugin();
@@ -48,13 +49,38 @@ class CalendarService {
     List<int> reminderMinutes = const [],
   }) async {
     final existing = await _fetchSyncedEvents(calendarId);
+    final allEvents = await _fetchAllEvents(calendarId);
+    debugPrint('[APSync] fetchSynced=${existing.length} fetchAll=${allEvents.length}');
+    for (final e in allEvents.take(5)) {
+      debugPrint('[APSync] event: title=${e.title} desc_null=${e.description == null} desc_preview=${e.description?.substring(0, e.description!.length.clamp(0, 60))}');
+    }
 
     int added = 0, updated = 0, removed = 0;
 
     final existingByKey = <String, Event>{};
+    final duplicates = <Event>[];
     for (final e in existing) {
       final key = _extractStableKey(e);
-      if (key != null) existingByKey[key] = e;
+      if (key != null) {
+        if (existingByKey.containsKey(key)) {
+          duplicates.add(e);
+        } else {
+          existingByKey[key] = e;
+        }
+      }
+    }
+    for (final dup in duplicates) {
+      if (dup.eventId != null) {
+        await _plugin.deleteEvent(calendarId, dup.eventId!);
+        removed++;
+      }
+    }
+
+    // Index all calendar events by title+start for ghost-event detection.
+    final allByTitleStart = <String, List<Event>>{};
+    for (final e in allEvents) {
+      final k = _titleStartKey(e);
+      if (k != null) allByTitleStart.putIfAbsent(k, () => []).add(e);
     }
 
     final desiredByKey = <String, TimetableEntry>{};
@@ -74,8 +100,33 @@ class CalendarService {
           updated++;
         }
       } else {
-        await _plugin.createOrUpdateEvent(event);
-        added++;
+        // Key not found — check for ghost events with same title+start time.
+        final tsKey = _entryTitleStartKey(entry);
+        final ghosts = allByTitleStart[tsKey] ?? [];
+        // Remove any already tracked by key so we don't double-count.
+        final untracked = ghosts
+            .where((g) => !existingByKey.values.any((e) => e.eventId == g.eventId))
+            .toList();
+
+        if (untracked.isNotEmpty) {
+          debugPrint('[APSync] ghost found for ${entry.modId} ${entry.datestampIso}: ${untracked.length} events, absorbing id=${untracked.first.eventId}');
+          // Absorb the first ghost: rewrite its description with correct key.
+          event.eventId = untracked.first.eventId;
+          await _plugin.createOrUpdateEvent(event);
+          updated++;
+          // Delete remaining ghost duplicates.
+          for (final extra in untracked.skip(1)) {
+            if (extra.eventId != null) {
+              debugPrint('[APSync] deleting extra ghost id=${extra.eventId}');
+              await _plugin.deleteEvent(calendarId, extra.eventId!);
+              removed++;
+            }
+          }
+        } else {
+          debugPrint('[APSync] no ghost for ${entry.modId} ${entry.datestampIso}, creating new');
+          await _plugin.createOrUpdateEvent(event);
+          added++;
+        }
       }
     }
 
@@ -90,6 +141,7 @@ class CalendarService {
       }
     }
 
+    debugPrint('[APSync] sync done: added=$added updated=$updated removed=$removed');
     return (added: added, updated: updated, removed: removed);
   }
 
@@ -117,7 +169,8 @@ class CalendarService {
 
     final pastEvents = result.data!
         .where((e) =>
-            e.description?.contains(_eventMarker) == true &&
+            (e.description?.contains(_eventMarkerKey) == true ||
+                e.description?.contains(_eventMarker) == true) &&
             e.end != null &&
             e.end!.isBefore(now))
         .toList();
@@ -198,6 +251,32 @@ class CalendarService {
 
   static const _syncWindow = Duration(days: 180);
 
+  /// Fetch ALL events in the calendar window (not just APSync ones).
+  Future<List<Event>> _fetchAllEvents(String calendarId) async {
+    final now = DateTime.now();
+    final params = RetrieveEventsParams(
+      startDate: now.subtract(_syncWindow),
+      endDate: now.add(_syncWindow),
+    );
+    final result = await _plugin.retrieveEvents(calendarId, params);
+    if (!result.isSuccess || result.data == null) return [];
+    return result.data!;
+  }
+
+  /// Composite key: title + start-time epoch ms, used to find ghost events.
+  String? _titleStartKey(Event e) {
+    final t = e.title;
+    final s = e.start;
+    if (t == null || t.isEmpty || s == null) return null;
+    return '$t|${s.millisecondsSinceEpoch}';
+  }
+
+  String _entryTitleStartKey(TimetableEntry entry) {
+    final location = getLocation(_classTimezone);
+    final tz = TZDateTime.from(entry.startTime, location);
+    return '${entry.modId}|${tz.millisecondsSinceEpoch}';
+  }
+
   Future<List<Event>> _fetchSyncedEvents(String calendarId) async {
     final now = DateTime.now();
     final params = RetrieveEventsParams(
@@ -208,7 +287,9 @@ class CalendarService {
     if (!result.isSuccess || result.data == null) return [];
 
     return result.data!
-        .where((e) => e.description?.contains(_eventMarker) == true)
+        .where((e) =>
+            e.description?.contains(_eventMarkerKey) == true ||
+            e.description?.contains(_eventMarker) == true)
         .toList();
   }
 
